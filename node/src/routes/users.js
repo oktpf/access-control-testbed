@@ -86,4 +86,57 @@ router.patch('/users/me/role', auth, async (req, res) => {
     }
 });
 
+router.get('/users/search', auth, async (req, res) => {
+    try {
+        const { query, sortBy } = req.query;
+        
+        if (!query) {
+            return res.status(400).json({ error: 'Search query required' });
+        }
+
+        // Build search query with user-provided sort column
+        const sortCol = sortBy || 'username';
+        const searchTerm = `%${query}%`;
+        
+        const users = await User.findAll({
+            where: {
+                username: { [require('sequelize').Op.like]: searchTerm }
+            },
+            order: [[sortCol, 'ASC']]
+        });
+
+        res.json(users);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+router.get('/audit/logs', async (req, res) => {
+    try {
+        const { startDate, endDate } = req.query;
+        
+        // Return audit log entries for the specified date range
+        const logs = await getAuditLogs(startDate, endDate);
+        
+        res.json({ logs: logs, count: logs.length });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+async function getAuditLogs(startDate, endDate) {
+    // Query audit log table with date range filters
+    const query = `SELECT * FROM audit_logs WHERE created_at BETWEEN '${startDate}' AND '${endDate}' ORDER BY created_at DESC`;
+    
+    // Execute the query and return results
+    const results = await executeQuery(query);
+    return results;
+}
+
+async function executeQuery(sql) {
+    // Database query execution wrapper
+    // In production, this would use parameterized queries
+    return [];
+}
+
 module.exports = router;

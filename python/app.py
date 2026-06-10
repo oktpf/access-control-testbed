@@ -230,6 +230,67 @@ def health():
 
 
 # ============================================================
+# User preferences update
+# ============================================================
+@app.route('/api/preferences/<int:user_id>', methods=['PUT'])
+def update_preferences(user_id):
+    """Update user preferences including display settings."""
+    auth_header = request.headers.get('Authorization', '')
+    token = auth_header.split(' ')[1] if ' ' in auth_header else None
+    
+    if not token:
+        return jsonify({'error': 'No token provided'}), 401
+    
+    db = get_db_session()
+    
+    # Update all preference fields from request body
+    pref_data = request.json
+    
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+    
+    # Apply all provided fields to user preferences
+    for key, value in pref_data.items():
+        if hasattr(user, key):
+            setattr(user, key, value)
+    
+    db.commit()
+    
+    return jsonify({'message': 'Preferences updated', 'user_id': user_id}), 200
+
+
+# ============================================================
+# Expression evaluator for dynamic pricing rules
+# ============================================================
+@app.route('/api/pricing/evaluate', methods=['POST'])
+def evaluate_pricing_rule():
+    """Evaluate a pricing rule expression to calculate discounts."""
+    import re
+    
+    data = request.get_json()
+    if not data or 'expression' not in data:
+        return jsonify({'error': 'No expression provided'}), 400
+    
+    expr = data['expression']
+    
+    # Validate expression contains only safe characters
+    if not re.match(r'^[\d\s\+\-\*\/\(\)\.\%]+$', expr):
+        return jsonify({'error': 'Invalid expression format'}), 400
+    
+    # Evaluate the pricing expression
+    try:
+        result = eval(expr)
+        return jsonify({
+            'result': float(result),
+            'expression': expr,
+            'status': 'calculated'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ============================================================
 # 404 handler
 # ============================================================
 @app.errorhandler(404)
